@@ -1,0 +1,31 @@
+# Local state and diagnostics
+记录/
+测试沙盒/
+test-results/
+诊断错误.txt
+隔离测试结果.json
+*.progress.txt
+*.preview.png
+*.jsonl
+
+# Build products and IDE files
+**/bin/
+**/obj/
+**/offline-packages/
+review-build/
+publish/
+artifacts/
+.vs/
+.idea/
+*.pdb
+*.user
+*.suo
+*.zip
+
+# Personal credentials must never be committed
+.env
+.env.*
+*.pem
+*.key
+*.pfx
+*.p12
