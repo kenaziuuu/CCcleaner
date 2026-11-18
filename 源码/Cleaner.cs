@@ -1,5 +1,3 @@
-using System.Text.Json;
-
 namespace CacheCleaner;
 
 internal sealed class CleanResult
@@ -22,10 +20,10 @@ internal sealed class Cleaner(ScanContext context)
         var result = new CleanResult();
         string folder = logDirectory ?? Reports.DirectoryPath;
         Directory.CreateDirectory(folder);
-        result.LogPath = Path.Combine(folder, "清理-" + DateTime.Now.ToString("yyyyMMdd-HHmmss-fff") + "-" + Guid.NewGuid().ToString("N")[..8] + ".jsonl");
+        result.LogPath = Path.Combine(folder, "清理-" + DateTime.Now.ToString("yyyyMMdd-HHmmss-fff") + "-" + Guid.NewGuid().ToString("N").Substring(0, 8) + ".jsonl");
         // Fail closed if the audit log cannot be created before touching a candidate.
         using var writer = new StreamWriter(new FileStream(result.LogPath, FileMode.CreateNew, FileAccess.Write, FileShare.Read)) { AutoFlush = true };
-        writer.WriteLine(JsonSerializer.Serialize(new { Event = "开始", Time = DateTime.Now, Scanned = scanned, Roots = items.Select(i => i.Rule.Root).ToArray() }));
+        writer.WriteLine(Reports.Serialize(new { Event = "开始", Time = DateTime.Now.ToString("O"), Scanned = scanned.ToString("O"), Roots = items.Select(i => i.Rule.Root).ToArray() }));
         int processed = 0, total = items.Sum(i => i.Files.Count);
         var reported = System.Diagnostics.Stopwatch.StartNew();
         var attempted = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -59,11 +57,12 @@ internal sealed class Cleaner(ScanContext context)
                 else
                 {
                     result.Skipped++;
-                    result.Reasons[status] = result.Reasons.GetValueOrDefault(status) + 1;
+                    result.Reasons.TryGetValue(status, out int count);
+                    result.Reasons[status] = count + 1;
                     // Retrying changed or locked files requires a fresh scan.
                 }
                 processedFiles.Add(candidate);
-                if (writer.BaseStream.Position < 5L * 1024 * 1024) writer.WriteLine(JsonSerializer.Serialize(new { candidate.Path, candidate.Length, Status = status }));
+                if (writer.BaseStream.Position < 5L * 1024 * 1024) writer.WriteLine(Reports.Serialize(new { candidate.Path, candidate.Length, Status = status }));
                 else result.UnloggedDetails++;
                 if (++processed % 150 == 0 || reported.ElapsedMilliseconds > 350)
                 { progress?.Report("正在清理 " + processed.ToString("N0") + " / " + total.ToString("N0") + " 个文件  ·  已删除 " + Format.Size(result.DeletedBytes)); reported.Restart(); }
@@ -72,7 +71,7 @@ internal sealed class Cleaner(ScanContext context)
             finally { item.Files.RemoveAll(processedFiles.Contains); }
             if (result.Cancelled) break;
         }
-        writer.WriteLine(JsonSerializer.Serialize(new { Event = "完成", Time = DateTime.Now, result.Deleted, result.Skipped, result.DeletedBytes, result.Cancelled, result.Reasons, result.UnloggedDetails }));
+        writer.WriteLine(Reports.Serialize(new { Event = "完成", Time = DateTime.Now.ToString("O"), result.Deleted, result.Skipped, result.DeletedBytes, result.Cancelled, result.Reasons, result.UnloggedDetails }));
         if (logDirectory == null) Reports.Prune(folder, result.LogPath);
         return result;
     }

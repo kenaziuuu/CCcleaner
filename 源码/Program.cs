@@ -1,5 +1,3 @@
-using System.Text.Json;
-
 namespace CacheCleaner;
 
 internal static class Program
@@ -7,7 +5,12 @@ internal static class Program
     [STAThread]
     private static int Main(string[] args)
     {
+#if NETFRAMEWORK
+        Application.EnableVisualStyles();
+        Application.SetCompatibleTextRenderingDefault(false);
+#else
         ApplicationConfiguration.Initialize();
+#endif
         try
         {
             if (args.Length == 2 && args[0] == "--self-test") return SelfTests.Run(Path.GetFullPath(args[1]));

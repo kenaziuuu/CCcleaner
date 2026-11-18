@@ -19,10 +19,18 @@ internal sealed class RuleCatalog(ScanContext context)
     { ".vhd", ".vhdx", ".kdbx", ".pem", ".key", ".pfx", ".p12" };
     public static bool IsPersistentFile(string path) => PersistentFiles.Contains(Path.GetFileName(path)) || SecretExtensions.Contains(Path.GetExtension(path));
     public static bool HasProtectedSubdirectory(string path, string root)
-        => Path.GetRelativePath(root, Path.GetDirectoryName(path)!).Split('\\').Any(ProtectedDirectories.Contains);
+        => RelativeWithin(root, Path.GetDirectoryName(path)!).Split('\\').Any(ProtectedDirectories.Contains);
 
     public static bool Under(string path, string root) => path.StartsWith(root.TrimEnd('\\') + "\\", StringComparison.OrdinalIgnoreCase);
     public static bool Same(string a, string b) => string.Equals(a.TrimEnd('\\'), b.TrimEnd('\\'), StringComparison.OrdinalIgnoreCase);
+
+    // All callers already use normalized paths. Check the directory boundary before stripping the prefix.
+    public static string RelativeWithin(string root, string path)
+    {
+        if (Same(path, root)) return "";
+        if (!Under(path, root)) throw new ArgumentException("路径不在预期目录内。", nameof(path));
+        return path.Substring(root.TrimEnd('\\').Length + 1);
+    }
 
     public Rule? Match(string path)
     {
@@ -73,7 +81,7 @@ internal sealed class RuleCatalog(ScanContext context)
 
     private string AppLabel(string path)
     {
-        string relative = Path.GetRelativePath(context.AppData, path);
+        string relative = RelativeWithin(context.AppData, path);
         var p = relative.Split('\\');
         if (p.Length < 2) return "Windows";
         string app = p[1];

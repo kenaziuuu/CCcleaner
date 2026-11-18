@@ -1,4 +1,4 @@
-# C 盘缓存清理器 v1.1
+# C 盘缓存清理器 v1.2
 
 一个中文 Windows 桌面工具：先查看常见缓存占用和清理建议，再勾选需要清理的项目。
 
@@ -23,18 +23,25 @@
 
 ## 运行与编译
 
-运行环境：Windows x64，安装 **.NET 8 桌面运行时（Windows Desktop Runtime）**。程序不是自带运行时的版本；仅有 .NET SDK 或其他主版本的运行时不一定满足运行条件。
+| 版本 | Windows | 如何启动 |
+| --- | --- | --- |
+| Windows x64 自带运行时版 | Windows 10 1607 及以上、Windows 11 的 x64 电脑 | 解压后双击 EXE，程序自带 .NET 10 桌面运行时 |
+| 旧系统兼容版 | Windows 7 SP1、Windows 8.1、Windows 10 1607 及以上、Windows 11，x86 或 x64 | 使用系统里的 .NET Framework 4.8 或 4.8.1。如缺少，请安装微软提供的 4.8 运行时。保留 EXE 旁边的 .config 文件 |
 
-源码在 `源码` 目录，使用 .NET 8 或更高版本 SDK 编译。Windows PowerShell 5.1 和 PowerShell 7 均可运行脚本：
+两个版本在 Windows 11 上通过了运行与回归测试。旧系统一栏为目标兼容范围，尚未在对应 Windows 版本上实机复测。微软的系统要求和支持范围见 [.NET Windows 支持列表](https://learn.microsoft.com/zh-cn/dotnet/core/install/windows)和 [.NET Framework 版本说明](https://learn.microsoft.com/zh-cn/dotnet/framework/install/versions-and-dependencies#net-framework-48)。兼容版的运行时可从[微软下载](https://dotnet.microsoft.com/zh-cn/download/dotnet-framework/net48)。
+
+源码在 `源码` 目录。编译需要 .NET 10 SDK，编译旧系统兼容版还需要 .NET Framework 4.8 引用程序集。
 
 ```powershell
 & '.\源码\重新编译.ps1'
+& '.\源码\重新编译.ps1' -Legacy
 ```
 
 首次编译需要联网还原 SDK 构建依赖，之后可选 `-Offline` 使用本机已有缓存。程序运行时没有联网功能。
 
 ```powershell
 & '.\源码\验证.ps1'
+& '.\源码\验证.ps1' -Legacy
 ```
 
 验证脚本会重新编译，并执行文件系统隔离测试、排序、分级勾选、界面状态等检查，结果位于 `test-results`。测试仅操作独立 GUID 沙盒，不执行真实缓存清理。目录连接测试使用 Windows API，无需管理员权限；测试路径所在磁盘应支持 NTFS 连接与硬链接。
@@ -59,17 +66,9 @@
 
 自动保留最近最多 20 份扫描/清理记录，总量目标不超过 25 MB；单次逐文件清理记录约 5 MB 后改为保留汇总。记录包含本机文件名和路径，请避免主动公开这些记录。扫描只读取文件元数据，不读取文档内容。
 
-## 打包上传 GitHub
+## 分发
 
-在项目目录执行：
-
-```powershell
-& '.\打包GitHub.ps1'
-```
-
-会在项目目录旁生成 `CDriveCacheCleaner-v1.1-GitHub.zip`，采用文件白名单，仅包含源码、文档、合成界面图、程序与校验清单。个人记录、测试沙盒、调试文件、编译中间文件和诊断信息不会进入压缩包。相同输出文件已存在时会拒绝覆盖，可以用 `-OutputPath` 指定新文件名。
-
-将压缩包解压后上传里面的项目文件，即可在 GitHub 查看源码；也可以把 ZIP 作为发行附件。`.gitignore` 是提交保护措施，普通 ZIP 工具不会应用它，因此建议使用上述打包脚本。
+GitHub Releases 可分别上传自带运行时版和旧系统兼容版的 ZIP。打包时只放发布生成的 EXE、使用说明和对应版本的运行时文件。兼容版保留 EXE 旁的 .config 文件，自带运行时版附上 `licenses/` 中的 .NET 许可证与声明。源码保存在仓库中。
 
 ## 实现参考
 

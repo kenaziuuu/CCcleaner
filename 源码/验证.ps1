@@ -1,11 +1,12 @@
 ﻿[CmdletBinding()]
-param([switch]$Offline)
+param([switch]$Offline, [switch]$Legacy)
 $ErrorActionPreference = 'Stop'
 $repository = Split-Path -Parent $PSScriptRoot
-$testFolder = Join-Path $repository 'test-results'
+$edition = if ($Legacy) { 'legacy' } else { 'win-x64' }
+$testFolder = Join-Path $repository "test-results\$edition"
 $buildFolder = Join-Path $testFolder 'app'
 New-Item -ItemType Directory -Path $testFolder -Force | Out-Null
-& (Join-Path $PSScriptRoot '重新编译.ps1') -OutputDirectory $buildFolder -Offline:$Offline
+& (Join-Path $PSScriptRoot '重新编译.ps1') -OutputDirectory $buildFolder -Offline:$Offline -Legacy:$Legacy
 $executable = Join-Path $buildFolder 'C盘缓存清理器.exe'
 $report = Join-Path $testFolder '隔离测试结果.json'
 $testProcess = Start-Process -FilePath $executable -ArgumentList '--self-test',('"{0}"' -f $report) -WindowStyle Hidden -Wait -PassThru

@@ -41,7 +41,7 @@ internal sealed class Scanner(ScanContext context, IProgress<string>? progress =
         result.Items.Sort((a, b) => b.TotalBytes.CompareTo(a.TotalBytes));
         foreach (var entry in large.Where(x => x.Value > 100L * 1024 * 1024).OrderByDescending(x => x.Value).Take(30))
         {
-            string advice = entry.Key.Contains("Docker", StringComparison.OrdinalIgnoreCase) || entry.Key.Contains("wsl", StringComparison.OrdinalIgnoreCase)
+            string advice = entry.Key.IndexOf("Docker", StringComparison.OrdinalIgnoreCase) >= 0 || entry.Key.IndexOf("wsl", StringComparison.OrdinalIgnoreCase) >= 0
                 ? "可能含容器、Linux 磁盘或项目数据，请使用对应应用管理存储。"
                 : "仅供定位占用。这里可能包含文档、软件或账号数据，请打开目录核对后再整理。";
             result.LargeFolders.Add(new(entry.Key, entry.Value, advice));
@@ -133,10 +133,10 @@ internal sealed class Scanner(ScanContext context, IProgress<string>? progress =
 
     private static string DownloadGroup(string path, string root)
     {
-        var relative = Path.GetRelativePath(root, path);
+        var relative = RuleCatalog.RelativeWithin(root, path);
         int separator = relative.IndexOf('\\');
         // A top-level incomplete download also protects its matching basename companion.
-        if (separator >= 0) return relative[..separator];
+        if (separator >= 0) return relative.Substring(0, separator);
         while (RuleCatalog.DownloadExtensions.Contains(Path.GetExtension(relative))) relative = Path.GetFileNameWithoutExtension(relative);
         return Path.GetFileNameWithoutExtension(relative);
     }
@@ -158,10 +158,11 @@ internal sealed class Scanner(ScanContext context, IProgress<string>? progress =
 
     private void AddLarge(string path, long bytes)
     {
-        var parts = Path.GetRelativePath(context.AppData, path).Split('\\');
-        if (parts.Length < 2 || parts[0] == "..") return;
+        var parts = RuleCatalog.RelativeWithin(context.AppData, path).Split('\\');
+        if (parts.Length < 2) return;
         string key = Path.Combine(context.AppData, parts[0], parts[1]);
-        large[key] = large.GetValueOrDefault(key) + bytes;
+        large.TryGetValue(key, out long existing);
+        large[key] = existing + bytes;
     }
 
     private void ReadOnlySize(string root, CancellationToken token)

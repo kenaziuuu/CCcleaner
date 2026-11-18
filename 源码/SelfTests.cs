@@ -1,7 +1,6 @@
 using System.ComponentModel;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
-using System.Text.Json;
 using System.Text;
 using Microsoft.Win32.SafeHandles;
 
@@ -159,7 +158,7 @@ internal static class SelfTests
             }
             catch (Exception ex) { failure = (failure ?? "") + "\nSandbox cleanup: " + ex; }
         }
-        File.WriteAllText(report, JsonSerializer.Serialize(new { Passed = failure == null, Count = checks.Count, Checks = checks, Failure = failure, Scope = "仅操作程序旁独立 GUID 测试沙盒，无真实缓存清理" }, Reports.JsonOptions));
+        File.WriteAllText(report, Reports.Serialize(new { Passed = failure == null, Count = checks.Count, Checks = checks, Failure = failure, Scope = "仅操作程序旁独立 GUID 测试沙盒，无真实缓存清理" }, formatted: true));
         return failure == null ? 0 : 1;
     }
 
@@ -170,11 +169,11 @@ internal static class SelfTests
         byte[] substitute = Encoding.Unicode.GetBytes(@"\??\" + Path.GetFullPath(target));
         byte[] print = Encoding.Unicode.GetBytes(Path.GetFullPath(target));
         byte[] buffer = new byte[16 + substitute.Length + 2 + print.Length + 2];
-        BitConverter.TryWriteBytes(buffer.AsSpan(0), 0xA0000003u);
-        BitConverter.TryWriteBytes(buffer.AsSpan(4), checked((ushort)(buffer.Length - 8)));
-        BitConverter.TryWriteBytes(buffer.AsSpan(10), checked((ushort)substitute.Length));
-        BitConverter.TryWriteBytes(buffer.AsSpan(12), checked((ushort)(substitute.Length + 2)));
-        BitConverter.TryWriteBytes(buffer.AsSpan(14), checked((ushort)print.Length));
+        BitConverter.GetBytes(0xA0000003u).CopyTo(buffer, 0);
+        BitConverter.GetBytes(checked((ushort)(buffer.Length - 8))).CopyTo(buffer, 4);
+        BitConverter.GetBytes(checked((ushort)substitute.Length)).CopyTo(buffer, 10);
+        BitConverter.GetBytes(checked((ushort)(substitute.Length + 2))).CopyTo(buffer, 12);
+        BitConverter.GetBytes(checked((ushort)print.Length)).CopyTo(buffer, 14);
         substitute.CopyTo(buffer, 16); print.CopyTo(buffer, 16 + substitute.Length + 2);
         using var handle = CreateFileW(@"\\?\" + Path.GetFullPath(link), 0x40000000, 0, IntPtr.Zero, 3, 0x02200000, IntPtr.Zero);
         if (handle.IsInvalid || !DeviceIoControl(handle, 0x000900A4, buffer, (uint)buffer.Length, IntPtr.Zero, 0, out _, IntPtr.Zero))

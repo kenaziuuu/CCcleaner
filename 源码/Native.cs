@@ -66,18 +66,19 @@ internal static class Native
     // replacement between the ancestor check and the deletion of the opened file.
     public static string DeleteSnapshot(Candidate candidate, RuleCatalog catalog)
     {
-        var rule = catalog.Match(candidate.Root);
-        if (rule == null || rule.Kind != candidate.Kind || !RuleCatalog.Under(candidate.Path, candidate.Root)) return "范围校验失败";
-        if (RuleCatalog.IsPersistentFile(candidate.Path) || RuleCatalog.HasProtectedSubdirectory(candidate.Path, candidate.Root)) return "持久数据保护规则";
-        if (candidate.Kind == CacheKind.Temp &&
-            (Math.Max(candidate.Created, candidate.Modified) >= DateTime.UtcNow.AddDays(-7).ToFileTimeUtc() ||
-             RuleCatalog.PersonalExtensions.Contains(Path.GetExtension(candidate.Path)) || RuleCatalog.DownloadExtensions.Contains(Path.GetExtension(candidate.Path))))
-            return "临时文件保护规则";
-        var path = Path.GetFullPath(candidate.Path);
-        if (!RuleCatalog.Same(path, candidate.Path) || path[2..].Contains(':')) return "路径校验失败";
         var locks = new List<SafeFileHandle>();
         try
         {
+            var rule = catalog.Match(candidate.Root);
+            if (rule == null || rule.Kind != candidate.Kind || !RuleCatalog.Under(candidate.Path, candidate.Root)) return "范围校验失败";
+            var path = Path.GetFullPath(candidate.Path);
+            if (!RuleCatalog.Same(path, candidate.Path) || path.IndexOf(':', 2) >= 0) return "路径校验失败";
+            if (RuleCatalog.IsPersistentFile(path) || RuleCatalog.HasProtectedSubdirectory(path, candidate.Root)) return "持久数据保护规则";
+            if (candidate.Kind == CacheKind.Temp &&
+                (Math.Max(candidate.Created, candidate.Modified) >= DateTime.UtcNow.AddDays(-7).ToFileTimeUtc() ||
+                 RuleCatalog.PersonalExtensions.Contains(Path.GetExtension(path)) || RuleCatalog.DownloadExtensions.Contains(Path.GetExtension(path))))
+                return "临时文件保护规则";
+
             var parents = new List<string>();
             for (var p = Path.GetDirectoryName(path); !string.IsNullOrEmpty(p); p = Path.GetDirectoryName(p)) parents.Add(p);
             parents.Reverse();

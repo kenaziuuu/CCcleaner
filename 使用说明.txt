@@ -1,4 +1,4 @@
-C 盘缓存清理器 v1.1
+C 盘缓存清理器 v1.2
 
 如何使用
 1. 双击“C盘缓存清理器.exe”，程序会自动进行一次只读扫描。
@@ -43,11 +43,12 @@ C 盘缓存清理器 v1.1
 记录会包含本机目录名和文件名，分享前可先检查。
 
 运行环境与源码
-适用于 Windows x64，需要安装 .NET 8 桌面运行时（Windows Desktop Runtime）。本程序不自带运行时。
-源码保存在“源码”目录。重新编译前请先关闭清理器，运行其中的“重新编译.ps1”。
-首次编译需要 .NET 8 或更高版本 SDK，并联网还原构建依赖。“源码\验证.ps1”可运行隔离测试。
-上传 GitHub 前运行“打包GitHub.ps1”，会生成不包含个人记录、调试文件和编译中间文件的上传包。
-更多说明见 README.md 和 CHANGELOG.md。
+Win-x64 自带运行时版面向 Windows 10 1607 及以上和 Windows 11 的 x64 电脑。解压后双击 EXE，无需额外安装 .NET。
+Legacy 兼容版面向 Windows 7 SP1、8.1、Windows 10 1607 及以上和 Windows 11（32 位或 64 位）。
+兼容版需 .NET Framework 4.8 或 4.8.1。缺少时请从 https://dotnet.microsoft.com/zh-cn/download/dotnet-framework/net48 安装。
+请保持兼容版的 EXE 和 .config 文件在同一目录。
+两个版本均在 Windows 11 上验证。旧版 Windows 是编译目标，尚未实机复测。
+源码、编译流程和更新记录见项目仓库的 README.md 和 CHANGELOG.md。
 
 实现参考（Microsoft Windows 官方文档）
 https://learn.microsoft.com/en-us/windows/win32/api/fileapi/nf-fileapi-createfilew

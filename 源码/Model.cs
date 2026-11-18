@@ -1,4 +1,8 @@
+#if NETFRAMEWORK
+using System.Web.Script.Serialization;
+#else
 using System.Text.Json;
+#endif
 
 namespace CacheCleaner;
 
@@ -72,21 +76,29 @@ internal static class Format
 internal static class Reports
 {
     public static string DirectoryPath => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "CDriveCacheCleaner", "Records");
-    public static readonly JsonSerializerOptions JsonOptions = new() { WriteIndented = true, Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
+#if NETFRAMEWORK
+    private static readonly JavaScriptSerializer Serializer = new() { MaxJsonLength = int.MaxValue };
+
+    public static string Serialize<T>(T data, bool formatted = false) => Serializer.Serialize(data);
+#else
+    private static readonly JsonSerializerOptions JsonOptions = new() { WriteIndented = true, Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
+
+    public static string Serialize<T>(T data, bool formatted = false) => JsonSerializer.Serialize(data, formatted ? JsonOptions : null);
+#endif
 
     public static string SaveScan(ScanResult result)
     {
         Directory.CreateDirectory(DirectoryPath);
-        var path = Path.Combine(DirectoryPath, "扫描-" + DateTime.Now.ToString("yyyyMMdd-HHmmss-fff") + "-" + Guid.NewGuid().ToString("N")[..8] + ".json");
+        var path = Path.Combine(DirectoryPath, "扫描-" + DateTime.Now.ToString("yyyyMMdd-HHmmss-fff") + "-" + Guid.NewGuid().ToString("N").Substring(0, 8) + ".json");
         var data = new
         {
-            result.Started, result.Finished, result.Partial, result.TotalBytes, result.EligibleBytes,
+            Started = result.Started.ToString("O"), Finished = result.Finished.ToString("O"), result.Partial, result.TotalBytes, result.EligibleBytes,
             result.Links, result.Errors, result.VisitedFiles, result.Notices,
             SizeUnit = "界面 GB = 1024³ 字节；均为文件逻辑大小，实际释放量以磁盘为准",
             Items = result.Items.Select(i => new { i.Rule.Root, i.Rule.Name, Kind = Format.Kind(i.Rule.Kind), i.Rule.Level, i.Rule.Advice, i.TotalBytes, i.EligibleBytes, i.TotalFiles, EligibleFiles = i.Files.Count, i.Errors, i.Links, i.Protected }),
             LargeFolders = result.LargeFolders
         };
-        File.WriteAllText(path, JsonSerializer.Serialize(data, JsonOptions));
+        File.WriteAllText(path, Serialize(data, formatted: true));
         Prune(DirectoryPath, path);
         return path;
     }

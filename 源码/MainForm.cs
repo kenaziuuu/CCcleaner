@@ -1,4 +1,7 @@
 using System.Diagnostics;
+#if NETFRAMEWORK
+using System.Runtime.InteropServices;
+#endif
 
 namespace CacheCleaner;
 
@@ -13,7 +16,7 @@ internal sealed class MainForm : Form
     private readonly Label selectionHint = new();
     private readonly ProgressBar progressBar = new();
     private readonly ComboBox filter = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 140 };
-    private readonly TextBox search = new() { PlaceholderText = "搜索应用名称或目录", Width = 240 };
+    private readonly TextBox search = new() { Width = 240, AccessibleName = "搜索应用名称或目录" };
     private readonly DataGridView grid = Grid(), largeGrid = Grid();
     private readonly TabControl tabs = new() { Dock = DockStyle.Fill, Padding = new Point(15, 7) };
     private readonly Button open = Button("打开所在目录"), records = Button("查看扫描 / 清理记录");
@@ -27,7 +30,13 @@ internal sealed class MainForm : Form
 
     public MainForm(bool autoScan = true)
     {
-        Text = "C 盘缓存清理器 v1.1";
+        var version = typeof(MainForm).Assembly.GetName().Version!;
+        Text = $"C 盘缓存清理器 v{version.Major}.{version.Minor}";
+#if NETFRAMEWORK
+        search.HandleCreated += (_, _) => SendMessageW(search.Handle, 0x1501, IntPtr.Zero, search.AccessibleName);
+#else
+        search.PlaceholderText = search.AccessibleName;
+#endif
         Font = new Font("Microsoft YaHei UI", 9.5f);
         ForeColor = Ink; BackColor = Color.FromArgb(244, 247, 251);
         AutoScaleMode = AutoScaleMode.None;
@@ -63,6 +72,11 @@ internal sealed class MainForm : Form
         if (autoScan) Shown += async (_, _) => await ScanAsync();
         SetBusy(false); UpdateDisk(); UpdateSelection();
     }
+
+#if NETFRAMEWORK
+    [DllImport("user32.dll", CharSet = CharSet.Unicode, ExactSpelling = true)]
+    private static extern IntPtr SendMessageW(IntPtr handle, uint message, IntPtr wParam, string text);
+#endif
 
     private void FitScreen()
     {
@@ -189,7 +203,7 @@ internal sealed class MainForm : Form
             if (current == null) return;
             string q = search.Text.Trim();
             foreach (var item in SortedItems().Where(i => i.TotalFiles > 0).Where(i => filter.SelectedIndex == 0 || Format.Kind(i.Rule.Kind) == filter.Text)
-                .Where(i => q.Length == 0 || i.Rule.Name.Contains(q, StringComparison.OrdinalIgnoreCase) || i.Rule.Root.Contains(q, StringComparison.OrdinalIgnoreCase)))
+                .Where(i => q.Length == 0 || i.Rule.Name.IndexOf(q, StringComparison.OrdinalIgnoreCase) >= 0 || i.Rule.Root.IndexOf(q, StringComparison.OrdinalIgnoreCase) >= 0))
             {
                 int row = grid.Rows.Add(item.Selected, item.Rule.LevelText, item.Rule.Name, Format.Size(item.TotalBytes), Format.Size(item.EligibleBytes), item.Files.Count.ToString("N0"), item.Rule.Root);
                 grid.Rows[row].Tag = item;
